@@ -53,6 +53,7 @@ function defaultData() {
       baseCurrency: 'INR',
       apiKeys: { alphaVantage: '' },
       corsProxy: 'https://corsproxy.io/?url=',
+      priceSheetUrl: '',
       fxOverride: null,
       priceCache: {},
       lastUpdated: {}

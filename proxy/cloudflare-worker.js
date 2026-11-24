@@ -22,6 +22,7 @@ const ALLOWED_HOSTS = [
   'portal.amfiindia.com',
   'api.mfapi.in',
   'api.charliealpha.in',
+  'docs.google.com',        // a published price sheet, if a browser can't read it directly
   'www.nseindia.com'
 ];
 

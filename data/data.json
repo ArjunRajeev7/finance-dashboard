@@ -37,6 +37,7 @@
     "fxOverride": null,
     "corsProxy": "https://corsproxy.io/?url=",
     "priceCache": {},
-    "lastUpdated": {}
+    "lastUpdated": {},
+    "priceSheetUrl": ""
   }
 }

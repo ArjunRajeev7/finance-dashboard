@@ -4,7 +4,7 @@
 
 // Single source of truth for the version shown in every page's footer and
 // referenced in README/CHANGELOG. Bump this alongside a new CHANGELOG entry.
-const APP_VERSION = 'v1.13.2';
+const APP_VERSION = 'v1.14.0';
 window.APP_VERSION = APP_VERSION;
 
 const Fmt = {
@@ -291,6 +291,15 @@ function openSettingsModal() {
       <input id="setProxy" value="${s.corsProxy || 'https://corsproxy.io/?url='}" />
     </div>
     <div class="form-field" style="margin-bottom:12px;">
+      <label>Google Sheet price feed — published CSV link (optional; needs no proxy)</label>
+      <input id="setSheetUrl" value="${(s.priceSheetUrl || '').replace(/"/g, '&quot;')}" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv" />
+      <div style="display:flex; gap:8px; align-items:center; margin-top:6px; flex-wrap:wrap;">
+        <button type="button" class="ghost" id="copySheetBtn" style="font-size:11.5px; padding:4px 9px;">Copy sheet contents</button>
+        <span style="font-size:11px; color:var(--text-faint); line-height:1.5;">Paste into cell A1 of a new Google Sheet, then File → Share → Publish to web → CSV. It holds only ticker symbols — never your amounts. Steps are in the README.</span>
+      </div>
+      <textarea id="sheetTsv" readonly style="display:none; width:100%; height:110px; margin-top:8px; font-family:var(--font-mono); font-size:11px;"></textarea>
+    </div>
+    <div class="form-field" style="margin-bottom:12px;">
       <label>Manual USD/INR override (blank = auto)</label>
       <input id="setFx" value="${s.fxOverride || ''}" placeholder="e.g. 87.5" />
     </div>
@@ -330,12 +339,19 @@ function openSettingsModal() {
     </div>
   `, (overlay) => {
     overlay.querySelector('#saveSettings').onclick = () => {
+      const typedSheet = overlay.querySelector('#setSheetUrl').value.trim();
+      const sheetUrl = Market.normalizeSheetUrl(typedSheet);
+      if (sheetUrl && !/^https:\/\/docs\.google\.com\/spreadsheets\//i.test(sheetUrl)) {
+        return toast('That doesn\'t look like a Google Sheets link — it should start with https://docs.google.com/spreadsheets/', 'err');
+      }
       Store.updateSettings({
         apiKeys: { alphaVantage: overlay.querySelector('#setAlphaKey').value.trim() },
         corsProxy: overlay.querySelector('#setProxy').value.trim(),
+        priceSheetUrl: sheetUrl,
         fxOverride: parseFloat(overlay.querySelector('#setFx').value) || null
       });
-      toast('Settings saved', 'ok');
+      Market.resetSheet();
+      toast(sheetUrl && sheetUrl !== typedSheet ? 'Settings saved — the sheet link was converted to its CSV form' : 'Settings saved', 'ok');
       closeModal();
     };
     overlay.querySelector('#saveFileBtn2').onclick = () => {
@@ -375,6 +391,17 @@ function openSettingsModal() {
         setTimeout(() => location.reload(), 400);
       }
     };
+    overlay.querySelector('#copySheetBtn').onclick = async () => {
+      const h = Store.load().holdings;
+      const items = [...h.IN_STOCK.map(x => ({ market: 'IN', symbol: x.symbol })), ...h.US_STOCK.map(x => ({ market: 'US', symbol: x.symbol })),
+        ...((Store.load().watchlist || []).map(x => ({ market: x.market === 'US' ? 'US' : 'IN', symbol: x.symbol })))];
+      const box = overlay.querySelector('#sheetTsv');
+      if (!items.length) return toast('Add some stocks first — the sheet lists the symbols you track', 'err');
+      const tsv = Market.buildSheetTsv(items);
+      box.value = tsv; box.style.display = 'block'; box.focus(); box.select();
+      try { await navigator.clipboard.writeText(tsv); toast(`Copied ${items.length} ticker(s) — paste into cell A1 of a new Google Sheet`, 'ok'); }
+      catch (e) { toast('Select all in the box below and copy it (Ctrl/Cmd+C)', 'ok'); }
+    };
     overlay.querySelector('#diagBtn').onclick = async () => {
       const btn = overlay.querySelector('#diagBtn'), out = overlay.querySelector('#diagOut');
       btn.disabled = true; out.textContent = 'Testing… (up to ~10 seconds)';
@@ -391,12 +418,16 @@ function openSettingsModal() {
       });
       const yahoo = rows.filter(r => r.name.startsWith('Yahoo'));
       const okNames = yahoo.filter(r => r.ok).map(r => r.name.replace('Yahoo Finance — ', '').replace(/^via /, ''));
+      const sheetRow = rows.find(r => r.name.startsWith('Your price sheet'));
+      if (sheetRow && sheetRow.ok) okNames.unshift('your price sheet');
       const verdict = document.createElement('div');
       verdict.style.cssText = 'margin-top:8px; color:var(--text);';
       const myRow = rows.find(r => r.name.startsWith('Your proxy'));
       const viaMine = rows.find(r => r.name === 'Yahoo Finance — via your proxy');
       if (okNames.length) {
-        verdict.textContent = `Indian/US prices can be fetched via: ${okNames.join(', ')}.` + (okNames.some(n => n === 'your proxy') ? '' : ' If a full refresh still fails partway, the free proxies are rate-limiting — running your own proxy (see README) fixes that.');
+        verdict.textContent = `Indian/US prices can be fetched via: ${okNames.join(', ')}.` + (okNames.some(n => n === 'your proxy' || n === 'your price sheet') ? '' : ' If a full refresh still fails partway, the free proxies are rate-limiting — running your own proxy (see README) fixes that.');
+      } else if (sheetRow && !sheetRow.ok) {
+        verdict.textContent = `Your price sheet isn't working yet: ${sheetRow.detail}`;
       } else if (myRow && !myRow.ok) {
         verdict.textContent = `Your own proxy isn't answering: ${myRow.detail}. Check the address in the CORS proxy field (it should look like https://NAME.workers.dev/?url=) and that the Worker is deployed.`;
       } else if (myRow && myRow.ok && viaMine && !viaMine.ok) {

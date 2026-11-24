@@ -1,6 +1,6 @@
 # Finance Tracker
 
-**Current version: v1.13.2** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
+**Current version: v1.14.0** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
 
 A local-first personal investment tracker with a light/dark theme system built for a data-dense fintech feel — not a generic dashboard template. Eight pages: Dashboard, Net Worth, Indian Stocks (NSE/BSE), US Stocks (incl. ETFs), Mutual Funds, Fixed Deposits, EPF, and Dividends. Live prices for NSE/BSE stocks, mutual fund NAVs, and US stocks/ETFs.
 
@@ -81,15 +81,37 @@ Open **Settings** (top bar) on any page:
 
 | Source | Setup | Notes |
 |---|---|---|
-| Indian Stocks | none — routed through a CORS proxy when the site blocks direct requests | Looks up Yahoo Finance as NSE first, then BSE (for BSE-only listings like NSDL, POLYMED), then NSE's official quote as a last resort. Public proxies are free and sometimes blocked or rate-limited — see below. |
+| Indian Stocks | optional: a Google Sheet price feed (below) | Tried in this order: **your Google Sheet** (one request for every stock, no proxy), then Yahoo Finance as NSE and BSE through the free proxies or your own, then NSE's official quote. Free public proxies are often blocked or rate-limited — see below. |
 | Mutual Funds | none | Tries the Charlie API (api.charliealpha.in) first — one call returns the latest NAV, the previous NAV (which powers an exact Today's Change) and the fund's expense ratio (TER, shown under the fund name); then mfapi.in; then AMFI's daily NAV file. Matched by AMFI scheme code. It allows direct browser access, so funds need no proxy. |
-| US Stocks | Alpha Vantage API key (free, optional) | Get one at alphavantage.co/support/#api-key. The free tier allows only ~25 requests per day; when that's used up (or no key is set) prices come from Yahoo Finance instead, so US prices keep working. |
+| US Stocks | optional: the same Google Sheet; an Alpha Vantage key (free, optional) | Order: **your Google Sheet**, then Alpha Vantage (free tier ≈ 25 requests/day), then Yahoo Finance when Alpha Vantage is out of quota or no key is set. |
 | USD → INR | none | frankfurter.app (ECB rates) with a fallback; pin a manual rate in Settings if you prefer. |
 
 **Refresh prices** (top bar) pulls fresh prices + FX and shows live progress ("Refreshing prices… 4 of 12"). Indian stocks, mutual funds and US stocks refresh in parallel, a few symbols at a time, and every request has an 8-second timeout — one slow or dead source can't hold up the rest. Prices are cached 15 minutes locally. If a symbol won't resolve, use the **Price** button on its row for a manual value — used until the next successful live fetch.
 
 **If refreshes fail or crawl:** open **Settings → Test price sources**. It checks, right now and from your own browser, whether Yahoo Finance and mfapi.in can be reached directly or through each proxy, and shows ✓ or ✗ with the reason (for example "HTTP 403" = that proxy is blocking you). The **Activity log** also records the main cause of every failed refresh. Free public CORS proxies are the weak link — they get rate-limited or start blocking sites without warning — so if the test shows ✗ everywhere, or refreshes only work for the first few symbols, run your own proxy (next section).
 
+
+## Price feed from a Google Sheet (no proxy needed)
+
+If the free proxies keep failing, the most dependable way to get stock prices is a small Google Sheet of your own. Google's `GOOGLEFINANCE` function fills in the prices, you publish the sheet as a CSV link, and the tracker reads **all** your stocks with a single request — no proxy, no rate limits. It also collects each stock's previous close (for Today's Change), P/E ratio and 52-week high and low.
+
+**Setup (about 5 minutes, once):**
+
+1. In the tracker open **Settings** and click **Copy sheet contents**. It copies a table of the ticker symbols you track plus the `GOOGLEFINANCE` formulas. It contains **only symbols** — never your quantities, prices or amounts. (If your clipboard is blocked, select the text in the box that appears and copy it.)
+2. Go to sheets.google.com and create a blank spreadsheet. Click cell **A1** and paste. After a few seconds the `price`, `prev_close`, `pe`, `low52`, `high52` and `tradetime` columns fill in.
+   - A **blank** cell means Google doesn't recognise that ticker. Fix it in the `ticker` column: Indian stocks use `NSE:SYMBOL`; a stock that is only listed on the BSE uses `BOM:` followed by its BSE number (find it on bseindia.com). Leave the `key` column (A) exactly as it is — the tracker matches on it.
+3. In the sheet choose **File → Share → Publish to web**. Under *Link*, pick this sheet's tab and **Comma-separated values (.csv)**, click **Publish**, and copy the link.
+4. Back in the tracker's **Settings**, paste it into **Google Sheet price feed** and **Save**. (If you paste the page link instead of the CSV link, the tracker converts it for you.) Click **Test price sources** — the first line should say ✓ *"N of N tickers have prices"*.
+5. Click **Refresh prices**.
+
+**Good to know:**
+
+- **Adding stocks later:** use **Copy sheet contents** again and paste over A1 of the same sheet. The published link doesn't change.
+- **Privacy:** a published sheet can be read by anyone who has the link. It holds only ticker symbols and public market prices, but don't put anything personal in it. To stop sharing: *File → Share → Publish to web → Stop publishing*.
+- **Freshness:** `GOOGLEFINANCE` prices can be delayed (often up to about 20 minutes) and Google recalculates the sheet itself. If prices look stale, open the sheet once so it refreshes; the `tradetime` column shows when each stock last traded.
+- **Locale:** if the formulas show errors, your sheet's locale may use semicolons — set *File → Settings → Locale* to India or United States.
+- **Fallbacks:** a stock missing from the sheet (or blank in it) is looked up through the other routes, and if that also fails the Activity log says *"not in your price sheet"* or *"blank in your price sheet"* so you know what to fix. Mutual funds don't use the sheet — they come from the Charlie API.
+- **Honest limits:** I haven't been able to test this against a real Google Sheet. **Test price sources** shows right away whether your browser can read the published link; if it reports a CORS problem, tell me — your own proxy already allows `docs.google.com` as a fallback.
 
 ## Run your own proxy (recommended if refreshes fail)
 
