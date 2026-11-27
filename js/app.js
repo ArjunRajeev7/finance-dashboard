@@ -4,7 +4,7 @@
 
 // Single source of truth for the version shown in every page's footer and
 // referenced in README/CHANGELOG. Bump this alongside a new CHANGELOG entry.
-const APP_VERSION = 'v1.14.0';
+const APP_VERSION = 'v1.15.0';
 window.APP_VERSION = APP_VERSION;
 
 const Fmt = {
@@ -81,7 +81,8 @@ const NAV_ITEMS = [
   { href: 'mutual-funds.html', label: 'Mutual Funds', icon: 'mutualFunds' },
   { href: 'fixed-deposits.html', label: 'Fixed Deposits', icon: 'fd' },
   { href: 'epf.html', label: 'EPF', icon: 'epf' },
-  { href: 'dividends.html', label: 'Dividends', icon: 'coin' }
+  { href: 'dividends.html', label: 'Dividends', icon: 'coin' },
+  { href: 'watchlist.html', label: 'Watchlist', icon: 'watchlist' }
 ];
 
 function renderShell(activeHref, pageTitle) {
@@ -391,17 +392,7 @@ function openSettingsModal() {
         setTimeout(() => location.reload(), 400);
       }
     };
-    overlay.querySelector('#copySheetBtn').onclick = async () => {
-      const h = Store.load().holdings;
-      const items = [...h.IN_STOCK.map(x => ({ market: 'IN', symbol: x.symbol })), ...h.US_STOCK.map(x => ({ market: 'US', symbol: x.symbol })),
-        ...((Store.load().watchlist || []).map(x => ({ market: x.market === 'US' ? 'US' : 'IN', symbol: x.symbol })))];
-      const box = overlay.querySelector('#sheetTsv');
-      if (!items.length) return toast('Add some stocks first — the sheet lists the symbols you track', 'err');
-      const tsv = Market.buildSheetTsv(items);
-      box.value = tsv; box.style.display = 'block'; box.focus(); box.select();
-      try { await navigator.clipboard.writeText(tsv); toast(`Copied ${items.length} ticker(s) — paste into cell A1 of a new Google Sheet`, 'ok'); }
-      catch (e) { toast('Select all in the box below and copy it (Ctrl/Cmd+C)', 'ok'); }
-    };
+    overlay.querySelector('#copySheetBtn').onclick = () => copySheetContents(overlay.querySelector('#sheetTsv'));
     overlay.querySelector('#diagBtn').onclick = async () => {
       const btn = overlay.querySelector('#diagBtn'), out = overlay.querySelector('#diagOut');
       btn.disabled = true; out.textContent = 'Testing… (up to ~10 seconds)';
@@ -663,3 +654,27 @@ function setupBulkSelection(frame, cfg) {
   paint();
 }
 window.setupBulkSelection = setupBulkSelection;
+
+
+// ---------------- Price-sheet contents (Settings and the Watchlist both use this) ----------------
+// Builds the table to paste into cell A1 of the Google Sheet: every stock you hold PLUS your watchlist.
+// Only ticker symbols — never quantities or amounts. `box` (optional): a textarea to show the text in as well.
+async function copySheetContents(box) {
+  const d = Store.load(), h = d.holdings;
+  const items = [
+    ...h.IN_STOCK.map(x => ({ market: 'IN', symbol: x.symbol })),
+    ...h.US_STOCK.map(x => ({ market: 'US', symbol: x.symbol })),
+    ...(d.watchlist || []).map(x => ({ market: x.market === 'US' ? 'US' : 'IN', symbol: x.symbol }))
+  ];
+  if (!items.length) return toast('Add some stocks first — the sheet lists the symbols you track', 'err');
+  const tsv = Market.buildSheetTsv(items);
+  const count = tsv.split('\n').length - 1;
+  if (box) { box.value = tsv; box.style.display = 'block'; box.focus(); box.select(); }
+  try { await navigator.clipboard.writeText(tsv); toast(`Copied ${count} ticker(s) — paste into cell A1 of your Google Sheet`, 'ok'); }
+  catch (e) {
+    if (box) toast('Select all in the box below and copy it (Ctrl/Cmd+C)', 'ok');
+    else openModal('Copy this into cell A1 of your Google Sheet', `<textarea id="sheetTsvModal" readonly style="width:100%; height:200px; font-family:var(--font-mono); font-size:11px;">${tsv.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>`,
+      (overlay) => { const t = overlay.querySelector('#sheetTsvModal'); t.focus(); t.select(); });
+  }
+}
+window.copySheetContents = copySheetContents;

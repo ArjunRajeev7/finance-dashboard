@@ -29,6 +29,7 @@
     "target": null,
     "label": ""
   },
+  "watchlist": [],
   "settings": {
     "baseCurrency": "INR",
     "apiKeys": {

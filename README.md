@@ -1,8 +1,8 @@
 # Finance Tracker
 
-**Current version: v1.14.0** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
+**Current version: v1.15.0** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
 
-A local-first personal investment tracker with a light/dark theme system built for a data-dense fintech feel — not a generic dashboard template. Eight pages: Dashboard, Net Worth, Indian Stocks (NSE/BSE), US Stocks (incl. ETFs), Mutual Funds, Fixed Deposits, EPF, and Dividends. Live prices for NSE/BSE stocks, mutual fund NAVs, and US stocks/ETFs.
+A local-first personal investment tracker with a light/dark theme system built for a data-dense fintech feel — not a generic dashboard template. Nine pages: Dashboard, Net Worth, Indian Stocks (NSE/BSE), US Stocks (incl. ETFs), Mutual Funds, Fixed Deposits, EPF, Dividends, and Watchlist. Live prices for NSE/BSE stocks, mutual fund NAVs, and US stocks/ETFs.
 
 **Design**: Inter for UI text, IBM Plex Mono (tabular numerals) for money figures and ticker symbols. Every live-fetched price shows a small freshness pulse — green (refreshed <15 min ago), amber (stale, refresh recommended), or gray (manually entered) — so you can see at a glance which numbers are current. Light/dark toggle in the header, remembers your choice, defaults to your OS setting on first visit.
 
@@ -16,6 +16,7 @@ A local-first personal investment tracker with a light/dark theme system built f
 - **`fixed-deposits.html`** — principal, rate, interest accrued so far, value at maturity (tenure in months or days), maturity timeline, editable entries.
 - **`epf.html`** — accounts, EPS-aware contribution split, auto-accruing monthly contributions, forward balance projection graph.
 - **`dividends.html`** — Indian dividends split across 3 user-nameable accounts (separate history tables + totals each), a fully separate US dividends section with gross/tax-withheld/net tracking, yearly breakdown, CSV/Excel import for both (Indian import matches Zerodha Console's export format exactly).
+- **`watchlist.html`** — Watchlist: a combined list of Indian and US stocks you follow but don't hold, with price, P/E, today's change, and the 52-week low and high (each with its distance from the current price).
 
 ## How your data persists — read this first
 
@@ -56,6 +57,11 @@ Top-level shape:
     { "id": "...", "assetType": "US_STOCK", "symbol": "AAPL", "date": "2024-08-15", "qty": 10, "perShare": 0.25, "grossAmount": 2.5, "taxWithheld": 0.63, "amount": 1.87, "currency": "USD", "notes": "" }
   ],
   "dividendAccounts": [ { "id": 1, "name": "Account 1" }, { "id": 2, "name": "Account 2" }, { "id": 3, "name": "Account 3" } ],
+  "watchlist": [
+    { "id": "w1", "symbol": "RELIANCE", "name": "Reliance Industries", "market": "IN",
+      "quote": { "price": 1335.5, "previousClose": 1320, "pe": 24.1, "low52": 1114.85, "high52": 1608.95, "source": "Google Sheet", "fetchedAt": "2026-11-13T10:00:00.000Z" } },
+    { "id": "w2", "symbol": "VOO", "name": "Vanguard S&P 500", "market": "US" }
+  ],
   "netWorthSnapshots": [
     { "month": "2026-10", "date": "2026-10-31", "total": 183404, "invested": 150000, "usdInr": 87.2, "source": "auto",
       "byClass": { "IN_STOCK": 29500, "IN_MF": 5800, "US_STOCK": 37670, "FD": 110434, "EPF": 0 } }
@@ -97,7 +103,7 @@ If the free proxies keep failing, the most dependable way to get stock prices is
 
 **Setup (about 5 minutes, once):**
 
-1. In the tracker open **Settings** and click **Copy sheet contents**. It copies a table of the ticker symbols you track plus the `GOOGLEFINANCE` formulas. It contains **only symbols** — never your quantities, prices or amounts. (If your clipboard is blocked, select the text in the box that appears and copy it.)
+1. In the tracker open **Settings** and click **Copy sheet contents**. It copies a table of the ticker symbols you hold **and** watch — Indian and US together — plus the `GOOGLEFINANCE` formulas. It contains **only symbols** — never your quantities, prices or amounts. (If your clipboard is blocked, select the text in the box that appears and copy it.)
 2. Go to sheets.google.com and create a blank spreadsheet. Click cell **A1** and paste. After a few seconds the `price`, `prev_close`, `pe`, `low52`, `high52` and `tradetime` columns fill in.
    - A **blank** cell means Google doesn't recognise that ticker. Fix it in the `ticker` column: Indian stocks use `NSE:SYMBOL`; a stock that is only listed on the BSE uses `BOM:` followed by its BSE number (find it on bseindia.com). Leave the `key` column (A) exactly as it is — the tracker matches on it.
 3. In the sheet choose **File → Share → Publish to web**. Under *Link*, pick this sheet's tab and **Comma-separated values (.csv)**, click **Publish**, and copy the link.
@@ -106,7 +112,8 @@ If the free proxies keep failing, the most dependable way to get stock prices is
 
 **Good to know:**
 
-- **Adding stocks later:** use **Copy sheet contents** again and paste over A1 of the same sheet. The published link doesn't change.
+- **US stocks and ETFs** are in the same sheet, as `US:` rows with the plain ticker (e.g. `NVDA`). If one comes out blank — ETFs sometimes do — put its exchange in front in the `ticker` column: `NASDAQ:SYMBOL`, `NYSE:SYMBOL` or `NYSEARCA:SYMBOL`.
+- **Adding stocks later** (holdings or watchlist): use **Copy sheet contents** again and paste over A1 of the same sheet. The published link doesn't change.
 - **Privacy:** a published sheet can be read by anyone who has the link. It holds only ticker symbols and public market prices, but don't put anything personal in it. To stop sharing: *File → Share → Publish to web → Stop publishing*.
 - **Freshness:** `GOOGLEFINANCE` prices can be delayed (often up to about 20 minutes) and Google recalculates the sheet itself. If prices look stale, open the sheet once so it refreshes; the `tradetime` column shows when each stock last traded.
 - **Locale:** if the formulas show errors, your sheet's locale may use semicolons — set *File → Settings → Locale* to India or United States.
@@ -154,6 +161,23 @@ The **Net Worth** page records what you are worth month by month, so you can wat
 - **Milestone.** Type a target such as `50L`, `1cr`, `2.5 crore` or `10000000` (or pick a preset) and give it a name; the bar fills as your live net worth grows, with the amount still to go. Once you have a few snapshots it also shows a rough estimate of the time remaining, based on your recent average monthly growth — that growth includes money you added as well as market moves, so treat it as an estimate only.
 - **Dividend growth.** Dividends per calendar year (Indian + US, from the Dividends page), with year-on-year change, average yearly growth, and a running total. US dividends are counted after tax withheld and converted at *today's* USD/INR rate, not the rate on the payment date.
 
+## Watchlist
+
+The **Watchlist** page is for stocks you follow but don't hold — Indian and US in one list. It works like the Indian Stocks and US Stocks pages: sortable columns, collapsible sections, tick rows to **Edit** or **Delete** from the table header, and **Import CSV/Excel** (columns `Symbol`, `Name`, `Market` — `IN` for an NSE stock, `US` for a US stock or ETF; Market defaults to `IN`).
+
+| Column | What it shows |
+|---|---|
+| Stock | The name you gave, with the symbol and an `IN` / `US` badge underneath |
+| Price | Latest price in ₹ (India) or $ (US), with the freshness dot |
+| P/E | Trailing price-to-earnings ratio — a dash for loss-making stocks and most ETFs |
+| Today | Change versus the previous close, in % |
+| 52-week low | The low, with small text underneath: how far it is from the current price (the low is **below** it, so it reads like `−16.5%`) |
+| 52-week high | The high, with small text underneath: how far it is from the current price (usually **above** it, like `+20.5%`; if the price has run past the recorded high it reads negative) |
+
+- **Where the numbers come from:** your **Google Sheet price feed** (see above) — one request covers your holdings *and* your watchlist, Indian and US. P/E and the 52-week range only come from the sheet. If a stock has no price yet, the page tells you why.
+- **Adding a stock:** add it on the page, then use **Copy sheet contents** (the button in the page's notice, or in Settings) and paste over cell A1 of your Google Sheet so the new symbol gets a row; the published link stays the same. Then **Refresh prices**.
+- **It does not affect your net worth** — only holdings count there.
+
 ## Selecting rows and bulk actions
 
 On Indian Stocks, US Stocks, Mutual Funds, and every Dividends table, tick the checkbox on a row (or the box in the header to select all). The buttons in the table's top-right corner act on what you've ticked:
@@ -190,7 +214,8 @@ Fixed Deposits and EPF keep their own per-row buttons.
 
 ```
 index.html, networth.html, stocks-ind.html, stocks-us.html,
-mutual-funds.html, fixed-deposits.html, epf.html, dividends.html   the eight pages
+mutual-funds.html, fixed-deposits.html, epf.html, dividends.html,
+watchlist.html                                       the nine pages
 data/data.json                                       source of truth (hand-editable)
 css/theme.css                                         design system — light/dark tokens, sidebar, cards, tables
 js/icons.js                                           inline SVG line-icon set
@@ -204,7 +229,7 @@ js/importer.js                                        CSV/Excel import (SheetJS 
 js/app.js                                             shared sidebar/header, version stamping, save/reload-from-file, settings
 js/snapshots.js                                       month-end net worth snapshots (runs on every page)
 js/dashboard.js, js/networth.js, js/stocklike.js, js/mutualfunds.js,
-js/fixeddeposits.js, js/epf.js, js/dividends.js       per-page logic
+js/fixeddeposits.js, js/epf.js, js/dividends.js, js/watchlist.js   per-page logic
 proxy/cloudflare-worker.js                            optional self-hosted price proxy (see "Run your own proxy")
 manifest.json, sw.js                                  PWA support
 robots.txt                                            blocks search-engine indexing

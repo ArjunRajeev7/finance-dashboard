@@ -408,4 +408,7 @@ Finance.parseInrAmount = function (text) {
   return parseFloat(m[1]) * mult;
 };
 
+// % that `value` is above (+) or below (−) `base`: pctFrom(100, 112) = +12, pctFrom(100, 80) = −20. null if undefined.
+Finance.pctFrom = (base, value) => (base > 0 && value != null && isFinite(value) ? ((value - base) / base) * 100 : null);
+
 window.Finance = Finance;

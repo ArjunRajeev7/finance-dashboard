@@ -48,6 +48,7 @@ function defaultData() {
     ],
     netWorthSnapshots: [],
     netWorthGoal: { target: null, label: '' },
+    watchlist: [],
     activityLog: [],
     settings: {
       baseCurrency: 'INR',
@@ -69,6 +70,7 @@ function normalize(raw) {
   if (!Array.isArray(d.activityLog)) d.activityLog = [];
   if (!Array.isArray(d.dividends)) d.dividends = [];
   if (!Array.isArray(d.netWorthSnapshots)) d.netWorthSnapshots = [];
+  if (!Array.isArray(d.watchlist)) d.watchlist = [];
   if (!d.netWorthGoal || typeof d.netWorthGoal !== 'object') d.netWorthGoal = { target: null, label: '' };
   if (!Array.isArray(d.dividendAccounts) || d.dividendAccounts.length !== 3) d.dividendAccounts = def.dividendAccounts;
   d.settings = Object.assign({}, def.settings, (raw && raw.settings) || {});
@@ -303,6 +305,32 @@ const Store = {
     d.netWorthGoal = { target: goal.target > 0 ? goal.target : null, label: (goal.label || '').trim() };
     const g = d.netWorthGoal;
     this.log('info', g.target ? `Net worth milestone set to ₹${Math.round(g.target).toLocaleString('en-IN')}${g.label ? ' (' + g.label + ')' : ''}` : 'Net worth milestone cleared');
+    this.save();
+  },
+
+  // ---------- Watchlist (stocks you follow but don't hold) ----------
+  // item: { id, symbol, name, market: 'IN' | 'US', quote?: { price, previousClose, pe, low52, high52, source, asOf, fetchedAt } }
+  getWatchlist() { return this.load().watchlist; },
+  addWatch(item) {
+    const d = this.load();
+    const symbol = String(item.symbol).trim().toUpperCase();
+    const w = { id: item.id || this.uid(), symbol, name: String(item.name || symbol).trim(), market: item.market === 'US' ? 'US' : 'IN' };
+    d.watchlist.push(w);
+    this.log('info', `Added to watchlist: ${w.symbol} (${w.market === 'US' ? 'US' : 'India'})`);
+    this.save();
+    return w;
+  },
+  updateWatch(id, patch) {
+    const w = this.load().watchlist.find(x => x.id === id);
+    if (w) Object.assign(w, patch);
+    this.save();
+    return w;
+  },
+  deleteWatch(ids) {
+    const d = this.load();
+    const names = d.watchlist.filter(x => ids.includes(x.id)).map(x => x.symbol);
+    d.watchlist = d.watchlist.filter(x => !ids.includes(x.id));
+    this.log('info', `Removed from watchlist: ${names.join(', ')}`);
     this.save();
   },
 

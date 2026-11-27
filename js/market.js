@@ -217,7 +217,9 @@ async function yahooQuote(yahooSymbol, source) {
   const price = meta ? meta.regularMarketPrice : null;
   if (price == null) { const nf = new Error('not found'); nf.notFound = true; throw nf; }
   const prev = meta.previousClose != null ? meta.previousClose : meta.chartPreviousClose;
-  return { price, asOf: new Date().toISOString(), exchange: source, source, previousClose: prev != null ? prev : null };
+  const lo = meta.fiftyTwoWeekLow, hi = meta.fiftyTwoWeekHigh;
+  return { price, asOf: new Date().toISOString(), exchange: source, source, previousClose: prev != null ? prev : null,
+    low52: lo > 0 ? lo : undefined, high52: hi > 0 ? hi : undefined };
 }
 
 // ---------------- Price sheet: a Google Sheet you publish as a CSV ----------------
@@ -500,6 +502,9 @@ Market.fetchUsQuote = async function (symbol) {
   }
 };
 
+// A watchlist item is looked up exactly like a holding (your price sheet first, then the other routes).
+Market.fetchWatchQuote = (w) => (w.market === 'US' ? Market.fetchUsQuote(w.symbol) : Market.fetchNseQuote(w.symbol));
+
 // ---------------- FX Rate (USD -> INR) ----------------
 Market.fetchUsdInr = async function () {
   const cacheKey = 'fx_usdinr';
@@ -532,7 +537,8 @@ Market.refreshAll = async function (onProgress) {
   Market.resetRoutes(); Market.resetStats(); Market.resetSheet(); // a manual refresh means "try again now" — forget earlier pauses
   const d = Store.load();
   const { IN_STOCK, IN_MF, US_STOCK } = d.holdings;
-  const total = IN_STOCK.length + IN_MF.length + US_STOCK.length;
+  const WATCH = d.watchlist || [];
+  const total = IN_STOCK.length + IN_MF.length + US_STOCK.length + WATCH.length;
   const updated = [], failed = [];
   const groups = new Map(); // identical failures are logged once ("NTPC, TCS +42 more"), not 44 times
   let done = 0;
@@ -582,12 +588,29 @@ Market.refreshAll = async function (onProgress) {
     step();
   });
 
+  const watch = runPool(WATCH, Market.config.poolIndia, async (w) => {
+    try {
+      const q = await Market.fetchWatchQuote(w);
+      const old = w.quote || {};
+      // a fallback route (Yahoo / Alpha Vantage) has no P/E and sometimes no 52-week range: keep the last known value
+      // rather than blanking it; a price sheet that says "no value" (null) is believed
+      const keep = (nv, ov) => (nv !== undefined ? nv : (ov !== undefined ? ov : null));
+      Store.updateWatch(w.id, { quote: {
+        price: q.price, previousClose: keep(q.previousClose, old.previousClose), pe: keep(q.pe, old.pe),
+        low52: keep(q.low52, old.low52), high52: keep(q.high52, old.high52),
+        source: q.source || q.exchange || 'unknown', asOf: q.asOf, fetchedAt: nowIso()
+      } });
+      updated.push(w.symbol);
+    } catch (e) { fail(w.symbol || 'watchlist item', 'Watchlist refresh', e); }
+    step();
+  }, Market.config.indiaGapMs);
+
   // Safety net: an unexpected error inside one asset class must not abort the others or the whole refresh.
   const guard = (name, p) => p.catch(e => {
     failed.push({ holding: name, error: 'stopped unexpectedly: ' + e.message });
     Store.log('error', `${name} refresh stopped unexpectedly: ${e.message}`);
   });
-  const [usdInr] = await Promise.all([fxPromise, guard('Indian stocks', stocks), guard('Mutual funds', funds), guard('US stocks', us)]);
+  const [usdInr] = await Promise.all([fxPromise, guard('Indian stocks', stocks), guard('Mutual funds', funds), guard('US stocks', us), guard('Watchlist', watch)]);
 
   // Activity log: one line per DISTINCT problem (max 6), the main cause, then the summary.
   let logged = 0;
