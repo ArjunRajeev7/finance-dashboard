@@ -281,14 +281,33 @@ Market.parseSheet = function (text) {
 };
 
 // What to paste into cell A1 of the Google Sheet. items: [{ market: 'IN' | 'US', symbol }]
-Market.buildSheetTsv = function (items) {
+// Google doesn't recognise every ticker the app derives (a recent listing, an ETF). Overrides map a stock to the
+// ticker Google does know and are kept in Settings, so re-copying the sheet contents never loses them.
+// Text form, one per line:  NSDL=BOM:544467   or   US:VOO=NYSEARCA:VOO   (a bare SYMBOL applies to both markets)
+Market.parseTickerOverrides = function (text) {
+  const map = {}, ignored = [];
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const i = line.indexOf('=');
+    const left = (i > 0 ? line.slice(0, i) : '').trim().toUpperCase();
+    const right = (i > 0 ? line.slice(i + 1) : '').trim().toUpperCase();
+    if (!/^((IN|US):)?[A-Z0-9.&_-]+$/.test(left) || !/^[A-Z0-9.&_:-]+$/.test(right)) { ignored.push(line); return; }
+    map[left] = right;
+  });
+  return { map, ignored };
+};
+Market.formatTickerOverrides = (map) => Object.entries(map || {}).map(([k, v]) => `${k}=${v}`).join('\n');
+
+Market.buildSheetTsv = function (items, overrides) {
+  overrides = overrides || {};
   const seen = new Set(), rows = [];
   (items || []).forEach(({ market, symbol }) => {
     const sym = String(symbol || '').trim().toUpperCase();
     const key = market + ':' + sym;
     if (!sym || seen.has(key)) return;
     seen.add(key);
-    rows.push({ key, ticker: market === 'IN' ? 'NSE:' + sym : sym });
+    rows.push({ key, ticker: overrides[key] || overrides[sym] || (market === 'IN' ? 'NSE:' + sym : sym) });
   });
   const lines = [['key', 'ticker', 'price', 'prev_close', 'pe', 'low52', 'high52', 'tradetime'].join('\t')];
   rows.forEach((r, i) => {
@@ -338,7 +357,7 @@ async function sheetQuote(market, symbol) {
   try { map = await p; } catch (e) { return { quote: null, note: null }; } // already counted as the cause; other routes still get a go
   const row = map[(market + ':' + symbol).toUpperCase()];
   if (!row) return { quote: null, note: 'not in your price sheet (re-copy the sheet contents from Settings to add it)' };
-  if (!(row.price > 0)) return { quote: null, note: 'blank in your price sheet (check its Google ticker, e.g. NSE:SYMBOL or BOM:code)' };
+  if (!(row.price > 0)) return { quote: null, note: 'blank in your price sheet (Google may not know this ticker — set the right one in Settings → Google ticker overrides, e.g. SYMBOL=BOM:scripcode)' };
   return { quote: { price: row.price, asOf: sheetAsOf(row.tradetime), exchange: 'Google Sheet', source: 'Google Sheet',
     previousClose: row.prevClose > 0 ? row.prevClose : null, pe: row.pe, low52: row.low52, high52: row.high52 }, note: null };
 }

@@ -4,7 +4,7 @@
 
 // Single source of truth for the version shown in every page's footer and
 // referenced in README/CHANGELOG. Bump this alongside a new CHANGELOG entry.
-const APP_VERSION = 'v1.15.0';
+const APP_VERSION = 'v1.15.1';
 window.APP_VERSION = APP_VERSION;
 
 const Fmt = {
@@ -301,6 +301,11 @@ function openSettingsModal() {
       <textarea id="sheetTsv" readonly style="display:none; width:100%; height:110px; margin-top:8px; font-family:var(--font-mono); font-size:11px;"></textarea>
     </div>
     <div class="form-field" style="margin-bottom:12px;">
+      <label>Google ticker overrides (optional) — one per line: SYMBOL=GOOGLE TICKER</label>
+      <textarea id="setTickers" rows="3" style="width:100%; font-family:var(--font-mono); font-size:12px;" placeholder="NSDL=BOM:544467&#10;US:VOO=NYSEARCA:VOO">${Market.formatTickerOverrides(s.sheetTickers).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
+      <div style="font-size:11px; color:var(--text-faint); line-height:1.5; margin-top:4px;">For a stock your sheet shows blank because Google doesn't know its ticker. Indian stocks: <code>NSE:SYMBOL</code> or <code>BOM:</code> plus the BSE scrip code; US: add the exchange, e.g. <code>NYSEARCA:VOO</code>. Kept when you copy the sheet contents again.</div>
+    </div>
+    <div class="form-field" style="margin-bottom:12px;">
       <label>Manual USD/INR override (blank = auto)</label>
       <input id="setFx" value="${s.fxOverride || ''}" placeholder="e.g. 87.5" />
     </div>
@@ -345,7 +350,10 @@ function openSettingsModal() {
       if (sheetUrl && !/^https:\/\/docs\.google\.com\/spreadsheets\//i.test(sheetUrl)) {
         return toast('That doesn\'t look like a Google Sheets link — it should start with https://docs.google.com/spreadsheets/', 'err');
       }
+      const tick = Market.parseTickerOverrides(overlay.querySelector('#setTickers').value);
+      if (tick.ignored.length) toast(`Ignored ${tick.ignored.length} ticker line(s) not in SYMBOL=TICKER form: ${tick.ignored.slice(0, 2).join(' · ')}`, 'err');
       Store.updateSettings({
+        sheetTickers: tick.map,
         apiKeys: { alphaVantage: overlay.querySelector('#setAlphaKey').value.trim() },
         corsProxy: overlay.querySelector('#setProxy').value.trim(),
         priceSheetUrl: sheetUrl,
@@ -667,7 +675,7 @@ async function copySheetContents(box) {
     ...(d.watchlist || []).map(x => ({ market: x.market === 'US' ? 'US' : 'IN', symbol: x.symbol }))
   ];
   if (!items.length) return toast('Add some stocks first — the sheet lists the symbols you track', 'err');
-  const tsv = Market.buildSheetTsv(items);
+  const tsv = Market.buildSheetTsv(items, Store.getSettings().sheetTickers);
   const count = tsv.split('\n').length - 1;
   if (box) { box.value = tsv; box.style.display = 'block'; box.focus(); box.select(); }
   try { await navigator.clipboard.writeText(tsv); toast(`Copied ${count} ticker(s) — paste into cell A1 of your Google Sheet`, 'ok'); }

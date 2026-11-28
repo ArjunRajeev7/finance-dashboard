@@ -1,6 +1,6 @@
 # Finance Tracker
 
-**Current version: v1.15.0** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
+**Current version: v1.15.1** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
 
 A local-first personal investment tracker with a light/dark theme system built for a data-dense fintech feel — not a generic dashboard template. Nine pages: Dashboard, Net Worth, Indian Stocks (NSE/BSE), US Stocks (incl. ETFs), Mutual Funds, Fixed Deposits, EPF, Dividends, and Watchlist. Live prices for NSE/BSE stocks, mutual fund NAVs, and US stocks/ETFs.
 
@@ -105,14 +105,14 @@ If the free proxies keep failing, the most dependable way to get stock prices is
 
 1. In the tracker open **Settings** and click **Copy sheet contents**. It copies a table of the ticker symbols you hold **and** watch — Indian and US together — plus the `GOOGLEFINANCE` formulas. It contains **only symbols** — never your quantities, prices or amounts. (If your clipboard is blocked, select the text in the box that appears and copy it.)
 2. Go to sheets.google.com and create a blank spreadsheet. Click cell **A1** and paste. After a few seconds the `price`, `prev_close`, `pe`, `low52`, `high52` and `tradetime` columns fill in.
-   - A **blank** cell means Google doesn't recognise that ticker. Fix it in the `ticker` column: Indian stocks use `NSE:SYMBOL`; a stock that is only listed on the BSE uses `BOM:` followed by its BSE number (find it on bseindia.com). Leave the `key` column (A) exactly as it is — the tracker matches on it.
+   - A **blank** cell means Google doesn't recognise that ticker (common for very recent listings). Don't edit the `ticker` column in the sheet — the next time you paste fresh contents it would be overwritten. Instead use **Settings → Google ticker overrides** and add a line such as `NSDL=BOM:544467` (a BSE-listed stock uses `BOM:` followed by its BSE scrip code, which you can find on bseindia.com — double-check it there). Then **Copy sheet contents**, paste over A1 again, and the fix stays in place from then on. Leave the `key` column (A) exactly as it is — the tracker matches on it.
 3. In the sheet choose **File → Share → Publish to web**. Under *Link*, pick this sheet's tab and **Comma-separated values (.csv)**, click **Publish**, and copy the link.
 4. Back in the tracker's **Settings**, paste it into **Google Sheet price feed** and **Save**. (If you paste the page link instead of the CSV link, the tracker converts it for you.) Click **Test price sources** — the first line should say ✓ *"N of N tickers have prices"*.
 5. Click **Refresh prices**.
 
 **Good to know:**
 
-- **US stocks and ETFs** are in the same sheet, as `US:` rows with the plain ticker (e.g. `NVDA`). If one comes out blank — ETFs sometimes do — put its exchange in front in the `ticker` column: `NASDAQ:SYMBOL`, `NYSE:SYMBOL` or `NYSEARCA:SYMBOL`.
+- **US stocks and ETFs** are in the same sheet, as `US:` rows with the plain ticker (e.g. `NVDA`). If one comes out blank — ETFs sometimes do — put its exchange in front using **Google ticker overrides**, e.g. `US:VOO=NYSEARCA:VOO` (or `NASDAQ:` / `NYSE:`).
 - **Adding stocks later** (holdings or watchlist): use **Copy sheet contents** again and paste over A1 of the same sheet. The published link doesn't change.
 - **Privacy:** a published sheet can be read by anyone who has the link. It holds only ticker symbols and public market prices, but don't put anything personal in it. To stop sharing: *File → Share → Publish to web → Stop publishing*.
 - **Freshness:** `GOOGLEFINANCE` prices can be delayed (often up to about 20 minutes) and Google recalculates the sheet itself. If prices look stale, open the sheet once so it refreshes; the `tradetime` column shows when each stock last traded.

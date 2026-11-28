@@ -39,6 +39,7 @@
     "corsProxy": "https://corsproxy.io/?url=",
     "priceCache": {},
     "lastUpdated": {},
-    "priceSheetUrl": ""
+    "priceSheetUrl": "",
+    "sheetTickers": {}
   }
 }

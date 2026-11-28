@@ -17,6 +17,16 @@ build yet.
 
 ---
 
+## v1.15.1 — 2026-11-27 23:13 UTC — Google ticker overrides
+- **Reported**: a refresh named one stock the price sheet couldn't price — "NSDL: blank in your price sheet" — while the other stocks updated. The cause: Google Finance doesn't know the ticker the app derived (`NSE:NSDL`) for this recent listing.
+- **Gap found in my own design**: the fix for a blank stock is to give Google a ticker it does know (for NSDL, `BOM:544467` — its BSE scrip code per BSE's listing circular), but the README told you to paste fresh sheet contents over A1 whenever you add stocks, which would silently overwrite any edit made in the sheet.
+- **Added**: **Settings → Google ticker overrides** — one per line, `SYMBOL=GOOGLE TICKER` (e.g. `NSDL=BOM:544467`, `US:VOO=NYSEARCA:VOO`). A bare symbol applies to both markets, an `IN:` / `US:` prefix to one; a prefixed line beats a bare one. **Copy sheet contents** uses them, so the fix survives every re-copy and travels in `data.json` (`settings.sheetTickers`). Lines not in that form are ignored on save, with a message saying so. The `key` column is unchanged, so the app still matches the row.
+- **Changed**: the "blank in your price sheet" message now says where to fix it ("Settings → Google ticker overrides"), and the README's setup steps recommend overrides instead of editing column B.
+- **Verified**: 13 Node checks (the parser's edge cases, round-tripping, bare vs prefixed vs both-markets precedence, key and formula rows unchanged, no amounts in the contents, an older data file loading), 10 browser checks (save with an invalid line, reopening, Copy sheet contents, surviving a reload **and** an added stock, the blank-stock message, clearing), plus the Watchlist suites (23 Node, 47 browser) re-run against this build.
+- **Not verified**: that Google Finance actually serves a price for `BOM:544467` — try `=GOOGLEFINANCE("BOM:544467")` in a Google Sheet cell first. The suites for the Charlie fund feed, the price sheet and Net Worth were lost in an earlier sandbox reset and were not re-run.
+
+---
+
 ## v1.15.0 — 2026-11-26 23:03 UTC — Watchlist
 - **Added**: a **Watchlist** page (new nav item, also in the phone nav) for stocks you follow but don't hold — **Indian and US in one combined list**. You add each stock's symbol and name and pick its market (India NSE, or US stock / ETF), just like on the Indian and US Stocks pages.
 - **Added**: separate columns for **Price**, **P/E ratio**, **Today's change in %**, **52-week low** and **52-week high**; each 52-week figure has, in small text underneath, how far it is from the current price (the low reads below it, e.g. −16.5%; the high above it, e.g. +20.5%; a price that has run past the recorded high shows the high as a small negative). Prices are shown in ₹ for Indian stocks and $ for US ones. Four summary boxes: how many you watch (Indian · US), how many are up today, how many are down, and the biggest mover.

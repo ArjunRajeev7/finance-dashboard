@@ -55,6 +55,7 @@ function defaultData() {
       apiKeys: { alphaVantage: '' },
       corsProxy: 'https://corsproxy.io/?url=',
       priceSheetUrl: '',
+      sheetTickers: {},
       fxOverride: null,
       priceCache: {},
       lastUpdated: {}
