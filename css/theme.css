@@ -545,3 +545,9 @@ td.select-col + td { white-space: normal; min-width: 96px; max-width: 250px; }
   .journey-row { grid-template-columns: 52px 1fr 98px; }
   .journey-row .yoy { grid-column: 2 / -1; text-align: left; }
 }
+
+/* digits of an average cost beyond the second decimal: shown exactly, just smaller and fainter */
+.frac-tail { font-size: 0.78em; color: var(--text-faint); display: inline-block; }
+/* an average cell may wrap its extra digits onto a second line when the table is tight (the row already has two lines, so no extra height) */
+td.avg-cell { white-space: normal; }
+.avg-main { white-space: nowrap; }

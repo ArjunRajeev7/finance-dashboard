@@ -96,9 +96,21 @@ Finance.holdingCashflows = function (holding, currentPrice, asOfDate) {
   return flows;
 };
 
+// Removes binary floating-point crumbs (0.1 + 0.2 = 0.30000000000000004) by keeping 14 significant digits — far more
+// than any real price or quantity has, so no real digit is ever rounded away.
+const cleanNum = (x) => Number(x.toPrecision(14));
+
 Finance.currentQty = function (holding) {
-  return (holding.txns || []).reduce((q, t) => q + (isShareInflow(t) ? t.qty : -t.qty), 0);
+  const q = (holding.txns || []).reduce((sum, t) => sum + (isShareInflow(t) ? t.qty : -t.qty), 0);
+  return Math.abs(q) < 1e-9 ? 0 : cleanNum(q); // a fully sold holding is exactly 0, never 0.00000000000000006
 };
+
+// Transactions in the order they happened (by date; on the same day buys and bonuses count before sells).
+function orderedTxns(holding) {
+  return (holding.txns || []).map((t, i) => ({ t, i }))
+    .sort((a, b) => String(a.t.date).localeCompare(String(b.t.date)) || (a.t.type === 'SELL' ? 1 : 0) - (b.t.type === 'SELL' ? 1 : 0) || a.i - b.i)
+    .map(x => x.t);
+}
 
 Finance.investedAmount = function (holding) {
   // net capital currently deployed (buys - sells) INCLUDING fees — this is
@@ -111,13 +123,17 @@ Finance.investedAmount = function (holding) {
 // Average cost EXCLUDING fees — this is "what you paid per share", the number
 // people mean by "average cost" on a broker statement. Fees are shown
 // separately (Finance.totalFees) rather than blended into the price.
+//
+// It is the AVERAGE-COST method, like a broker's "average price": buys (and bonus shares, at zero cost) are weighted
+// together, and SELLING shares removes them at that average — so a sale never changes the average of what you still
+// hold, whatever price it sold at. A later buy re-weights only the shares still held. Nothing is rounded.
 Finance.avgCost = function (holding) {
-  const qty = Finance.currentQty(holding);
-  if (qty <= 0) return 0;
-  const costExFees = (holding.txns || []).reduce((sum, t) => {
-    return sum + (isShareInflow(t) ? t.qty * t.price : -(t.qty * t.price));
-  }, 0);
-  return costExFees / qty;
+  let qty = 0, cost = 0;
+  for (const t of orderedTxns(holding)) {
+    if (isShareInflow(t)) { qty += t.qty; cost += t.qty * t.price; }
+    else if (qty > 0) { const sold = Math.min(t.qty, qty); cost = cost * (qty - sold) / qty; qty -= sold; }
+  }
+  return qty > 1e-9 ? cleanNum(cost / qty) : 0;
 };
 
 Finance.totalFees = function (holding) {

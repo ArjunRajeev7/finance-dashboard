@@ -153,7 +153,7 @@ function renderStockLikePage(assetType) {
               <td class="select-col"><input type="checkbox" class="select-checkbox row-select" data-id="${h.id}" /></td>
               <td>${h.symbol}${h.name && h.name !== h.symbol ? `<br><span class="row-name-sub">${h.name}</span>` : ''}</td>
               <td class="num">${Fmt.num(val.qty, val.qty % 1 === 0 ? 0 : 3)}<button class="info-trigger" data-info-key="${infoKey}" title="Purchase lots">i</button></td>
-              <td class="num">${Fmt.moneyPrecise(val.avgCost, currency)}</td>
+              <td class="num avg-cell">${Fmt.moneyAvg(val.avgCost, currency)}</td>
               <td class="num">${dualCols ? `<span class="dual-value">${Fmt.money(val.investedINR)}<span class="secondary">${Fmt.moneyPrecise(val.investedNative, '$')}</span></span>` : Fmt.money(val.investedINR)}</td>
               <td class="num">${Fmt.pulseDot(h)} ${val.priceInfo ? Fmt.moneyPrecise(val.priceInfo.price, currency) : '—'}</td>
               <td class="num">${dualCols ? `<span class="dual-value">${Fmt.money(val.currentValueINR)}<span class="secondary">${val.currentValueNative != null ? Fmt.moneyPrecise(val.currentValueNative, '$') : '—'}</span></span>` : Fmt.money(val.currentValueINR)}</td>

@@ -1,6 +1,6 @@
 # Finance Tracker
 
-**Current version: v1.15.1** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
+**Current version: v1.15.2** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
 
 A local-first personal investment tracker with a light/dark theme system built for a data-dense fintech feel — not a generic dashboard template. Nine pages: Dashboard, Net Worth, Indian Stocks (NSE/BSE), US Stocks (incl. ETFs), Mutual Funds, Fixed Deposits, EPF, Dividends, and Watchlist. Live prices for NSE/BSE stocks, mutual fund NAVs, and US stocks/ETFs.
 
@@ -203,7 +203,7 @@ Fixed Deposits and EPF keep their own per-row buttons.
 
 ## How the numbers are calculated
 
-- **Stocks / mutual funds**: every logged BUY/SELL/BONUS builds a cash-flow series; XIRR is solved on that plus current value. **Average cost excludes fees** (it's the pure per-share price you paid); fees are itemized separately in the purchase-lot tooltip with a running total. BONUS shares add quantity at zero cost, correctly diluting average cost without touching invested amount or XIRR cash flow.
+- **Stocks / mutual funds**: every logged BUY / SELL / BONUS builds a cash-flow series; XIRR is solved on that plus current value. **Average cost** is the *average-cost method*, like a broker's average price: buys are weighted together, bonus shares join at zero cost (diluting the average), and **selling shares never changes the average of what you still hold** — a later buy re-weights only the shares still held, and a holding sold down to nothing starts fresh. Fees are never part of it (they are itemised separately in the purchase-lot tooltip). Nothing is rounded: the average is shown with every digit, the first two decimals normally and any further digits in small type (hover for the exact figure). **Invested** and **Gain/Loss** are cash-flow based — money in minus money out, fees included — so for a holding you have partly sold, Invested is not quantity × average cost, and the gain includes what you already made on the shares you sold.
 - **Today's Change** (Indian Stocks, US Stocks, Mutual Funds): live price vs the previous close saved at your last price refresh, times quantity held. Shown as a dash for manually priced holdings, never-refreshed or stale (>4 days) prices, and fully sold holdings. For funds the previous NAV is the one stored before the NAV date last changed.
 - **Fixed Deposits**: compound interest (`principal × (1 + rate/n)^(n×years)`, `n` = compounding frequency) up to the earlier of today or maturity, then flat at the maturity value. Tenure can be months or days.
 - **Portfolio XIRR** (dashboard): pools every cash flow across every holding and asset class into one series and solves once.

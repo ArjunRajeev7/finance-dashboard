@@ -63,7 +63,7 @@ function renderMfPage() {
               <td>${h.name}<br><span class="row-name-sub">Code ${h.schemeCode}${h.folio ? ' · Folio ' + h.folio : ''}${h.ter != null ? ' · TER ' + Number(h.ter).toFixed(2) + '%' : ''}</span></td>
               <td>${h.category || '—'}</td>
               <td class="num">${Fmt.num(val.qty, 3)}</td>
-              <td class="num">${Fmt.moneyPrecise(val.avgCost)}</td>
+              <td class="num avg-cell">${Fmt.moneyAvg(val.avgCost)}</td>
               <td class="num">${Fmt.money(val.investedINR)}</td>
               <td class="num">${Fmt.pulseDot(h)} ${val.priceInfo ? Fmt.moneyPrecise(val.priceInfo.price) : '—'}</td>
               <td class="num">${Fmt.money(val.currentValueINR)}</td>

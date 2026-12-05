@@ -4,7 +4,7 @@
 
 // Single source of truth for the version shown in every page's footer and
 // referenced in README/CHANGELOG. Bump this alongside a new CHANGELOG entry.
-const APP_VERSION = 'v1.15.1';
+const APP_VERSION = 'v1.15.2';
 window.APP_VERSION = APP_VERSION;
 
 const Fmt = {
@@ -24,6 +24,16 @@ const Fmt = {
     if (n == null || isNaN(n)) return '—';
     currency = currency || '₹';
     return (n < 0 ? '-' : '') + currency + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 10 });
+  },
+  // Average cost / average NAV: every digit is shown, nothing is rounded. The first two decimals read normally and any
+  // further digits follow in a smaller, fainter size — so a column of averages stays tidy without hiding precision.
+  moneyAvg(n, currency) {
+    if (n == null || isNaN(n)) return '—';
+    currency = currency || '₹';
+    const s = Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 10 });
+    const dot = s.lastIndexOf('.');
+    const head = s.slice(0, dot + 3), tail = s.slice(dot + 3);
+    return `<span title="Exact average: ${n < 0 ? '-' : ''}${currency}${s}"><span class="avg-main">${n < 0 ? '-' : ''}${currency}${head}</span>${tail ? `<span class="frac-tail">${tail}</span>` : ''}</span>`;
   },
   numExact(n) {
     if (n == null || isNaN(n)) return '—';
