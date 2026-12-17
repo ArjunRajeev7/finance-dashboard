@@ -1,8 +1,8 @@
 # Finance Tracker
 
-**Current version: v1.15.2** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
+**Current version: v1.16.0** — see [CHANGELOG.md](CHANGELOG.md) for the full history of what's changed. The same version number is shown in the footer of every page, so you can confirm a deployment is actually live.
 
-A local-first personal investment tracker with a light/dark theme system built for a data-dense fintech feel — not a generic dashboard template. Nine pages: Dashboard, Net Worth, Indian Stocks (NSE/BSE), US Stocks (incl. ETFs), Mutual Funds, Fixed Deposits, EPF, Dividends, and Watchlist. Live prices for NSE/BSE stocks, mutual fund NAVs, and US stocks/ETFs.
+A local-first personal investment tracker with a light/dark theme system built for a data-dense fintech feel — not a generic dashboard template. Ten pages: Dashboard, Net Worth, Income, Indian Stocks (NSE/BSE), US Stocks (incl. ETFs), Mutual Funds, Fixed Deposits, EPF, Dividends, and Watchlist. Live prices for NSE/BSE stocks, mutual fund NAVs, and US stocks/ETFs.
 
 **Design**: Inter for UI text, IBM Plex Mono (tabular numerals) for money figures and ticker symbols. Every live-fetched price shows a small freshness pulse — green (refreshed <15 min ago), amber (stale, refresh recommended), or gray (manually entered) — so you can see at a glance which numbers are current. Light/dark toggle in the header, remembers your choice, defaults to your OS setting on first visit.
 
@@ -10,6 +10,7 @@ A local-first personal investment tracker with a light/dark theme system built f
 
 - **`index.html`** — Dashboard: totals, gain/loss, XIRR, diversification metrics, allocation donut, top holdings by weight, full holdings table, invested-vs-current chart, total dividends earned.
 - **`networth.html`** — Net Worth: your total and each asset class snapshotted month by month into a timeline, a milestone progress bar, and your dividends growing year after year.
+- **`income.html`** — Income: your salary split into fixed and variable pay, a performance bonus (with its cap), monthly deductions, other income such as YouTube, and how it all grows over the years with and without yearly hikes.
 - **`stocks-ind.html`** — Indian Stocks: NSE/BSE holdings, qty, avg cost (ex-fees), LTP, current value, P&L, % change, weight, XIRR, purchase-lot tooltip, tags, account-ownership chips.
 - **`stocks-us.html`** — US Stocks: same breakdown for US stocks/ETFs, dual-currency (INR primary, USD secondary) throughout.
 - **`mutual-funds.html`** — individual fund holdings, units, NAV, P&L, XIRR, category breakdown.
@@ -62,6 +63,19 @@ Top-level shape:
       "quote": { "price": 1335.5, "previousClose": 1320, "pe": 24.1, "low52": 1114.85, "high52": 1608.95, "source": "Google Sheet", "fetchedAt": "2026-11-13T10:00:00.000Z" } },
     { "id": "w2", "symbol": "VOO", "name": "Vanguard S&P 500", "market": "US" }
   ],
+  "income": {
+    "hikePct": 10, "years": 10, "includeOther": true,
+    "salaries": [
+      { "id": "i1", "name": "Cyderes salary",
+        "components": [
+          { "id": "c1", "name": "Basic", "kind": "fixed", "monthly": 50000, "hike": true },
+          { "id": "c2", "name": "Night shift allowance", "kind": "variable", "monthly": 4000, "hike": true } ],
+        "bonus": { "enabled": true, "name": "Performance bonus", "mode": "percent", "value": 10, "capPct": 10, "hike": true },
+        "deductions": [
+          { "id": "d1", "name": "PF", "monthly": 6000, "hike": true },
+          { "id": "d2", "name": "Professional tax", "monthly": 200, "hike": false } ] } ],
+    "others": [ { "id": "o1", "name": "YouTube", "expectedMonthly": 10000, "growthPct": 0, "entries": [ { "month": "2026-10", "amount": 12340 } ] } ]
+  },
   "netWorthSnapshots": [
     { "month": "2026-10", "date": "2026-10-31", "total": 183404, "invested": 150000, "usdInr": 87.2, "source": "auto",
       "byClass": { "IN_STOCK": 29500, "IN_MF": 5800, "US_STOCK": 37670, "FD": 110434, "EPF": 0 } }
@@ -161,6 +175,18 @@ The **Net Worth** page records what you are worth month by month, so you can wat
 - **Milestone.** Type a target such as `50L`, `1cr`, `2.5 crore` or `10000000` (or pick a preset) and give it a name; the bar fills as your live net worth grows, with the amount still to go. Once you have a few snapshots it also shows a rough estimate of the time remaining, based on your recent average monthly growth — that growth includes money you added as well as market moves, so treat it as an estimate only.
 - **Dividend growth.** Dividends per calendar year (Indian + US, from the Dividends page), with year-on-year change, average yearly growth, and a running total. US dividends are counted after tax withheld and converted at *today's* USD/INR rate, not the rate on the payment date.
 
+## Income
+
+The **Income** page shows what you earn — per month and per year — and how it can grow over the years, with and without yearly hikes. Every figure is a monthly amount you type in.
+
+- **Salary.** Split it into **fixed pay** (the same every month — Basic, HRA, Special Allowance by default) and **variable pay** (changes month to month — Night shift allowance by default). Add, rename or remove components as you like.
+- **Performance bonus — a kind of variable pay, paid once a year.** Enter it as a **% of your fixed salary** or as a **₹ amount a year**. It is **capped at a percentage of your fixed salary** (set to 10%, as for Cyderes; change it, or set 0 for no cap). "Fixed salary" means all your fixed components × 12, so the cap rises when your fixed pay does. If you enter more than the cap, the page shows the capped amount and says so (for example: entered ₹1,80,000, capped at 10% of ₹12,00,000 → ₹1,20,000).
+- **Deductions** — PF, professional tax and TDS by default; add your own (NPS, insurance …). They give your **take-home** per month and per year. Tax on the bonus is not estimated.
+- **Other income** — YouTube, freelancing, rent. Enter a typical month and, better, **log what you actually earned each month**: the amount the app counts is then the **average of your last 6 logged months**. You can also give it an expected growth % per year.
+- **The "hike" ticks.** Each component, deduction and fixed-amount bonus has a tick for *grows with the yearly hike*. Untick something that doesn't get hiked — for example a flat night-shift allowance or professional tax.
+- **The projection.** Enter an **average hike % per year** and how many years to look ahead (5–30). You get a chart and a table of income per month and per year **with hikes** and **without hikes** (today's amounts held flat), the extra the hikes add each year, take-home, what you will have earned so far, and how long your income takes to double. Assumptions: year 0 is today's amounts; each later year is one more hike, landing at the start of the year (a simplification); the bonus follows your fixed pay and its cap; ticked deductions grow with pay; other income grows by its own expected rate.
+- **Please note — your income is saved in `data/data.json`, like everything else.** If your GitHub repository (and so its Pages site) is public, anyone who knows the address of that file can read it. Consider a private repository (GitHub Pages on private repositories needs a paid plan), putting the site behind a login such as Cloudflare Access, or simply not committing the file after entering your pay — it also stays in your browser's cache, so you can use the page without saving it to the repository.
+
 ## Watchlist
 
 The **Watchlist** page is for stocks you follow but don't hold — Indian and US in one list. It works like the Indian Stocks and US Stocks pages: sortable columns, collapsible sections, tick rows to **Edit** or **Delete** from the table header, and **Import CSV/Excel** (columns `Symbol`, `Name`, `Market` — `IN` for an NSE stock, `US` for a US stock or ETF; Market defaults to `IN`).
@@ -213,9 +239,9 @@ Fixed Deposits and EPF keep their own per-row buttons.
 ## File structure
 
 ```
-index.html, networth.html, stocks-ind.html, stocks-us.html,
+index.html, networth.html, income.html, stocks-ind.html, stocks-us.html,
 mutual-funds.html, fixed-deposits.html, epf.html, dividends.html,
-watchlist.html                                       the nine pages
+watchlist.html                                       the ten pages
 data/data.json                                       source of truth (hand-editable)
 css/theme.css                                         design system — light/dark tokens, sidebar, cards, tables
 js/icons.js                                           inline SVG line-icon set
@@ -228,7 +254,7 @@ js/charts.js                                          SVG donut/bar/line charts,
 js/importer.js                                        CSV/Excel import (SheetJS via CDN), incl. multi-sheet support
 js/app.js                                             shared sidebar/header, version stamping, save/reload-from-file, settings
 js/snapshots.js                                       month-end net worth snapshots (runs on every page)
-js/dashboard.js, js/networth.js, js/stocklike.js, js/mutualfunds.js,
+js/dashboard.js, js/networth.js, js/income.js, js/stocklike.js, js/mutualfunds.js,
 js/fixeddeposits.js, js/epf.js, js/dividends.js, js/watchlist.js   per-page logic
 proxy/cloudflare-worker.js                            optional self-hosted price proxy (see "Run your own proxy")
 manifest.json, sw.js                                  PWA support

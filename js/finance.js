@@ -427,4 +427,75 @@ Finance.parseInrAmount = function (text) {
 // % that `value` is above (+) or below (−) `base`: pctFrom(100, 112) = +12, pctFrom(100, 80) = −20. null if undefined.
 Finance.pctFrom = (base, value) => (base > 0 && value != null && isFinite(value) ? ((value - base) / base) * 100 : null);
 
+// ---------------- Income: salary, bonus, deductions, other income, projections ----------------
+const _inc = (x) => { const n = parseFloat(x); return isFinite(n) && n > 0 ? n : 0; }; // negatives / blanks / garbage count as 0
+
+// One salary at a given hike factor (1 = today's amounts, 1.10 = after one 10% hike). Every item flagged `hike`
+// (default yes) is multiplied by the factor; items with hike === false stay as they are.
+//   components: [{ name, kind: 'fixed' | 'variable', monthly, hike }]      — monthly amounts
+//   bonus:      { enabled, mode: 'percent' | 'amount', value, capPct, hike } — paid once a year, a kind of variable pay
+//   deductions: [{ name, monthly, hike }]                                  — PF, professional tax, TDS ...
+// The bonus is capped at capPct % of the ANNUAL FIXED salary (the sum of the fixed components × 12); capPct 0 = no cap.
+Finance.salaryFigures = function (salary, factor) {
+  factor = factor > 0 ? factor : 1;
+  const scaled = (item) => _inc(item.monthly) * (item.hike === false ? 1 : factor);
+  const comps = salary.components || [];
+  const fixedMonthly = comps.filter(c => c.kind !== 'variable').reduce((s, c) => s + scaled(c), 0);
+  const variableMonthly = comps.filter(c => c.kind === 'variable').reduce((s, c) => s + scaled(c), 0);
+  const fixedAnnual = fixedMonthly * 12;
+  const b = salary.bonus && salary.bonus.enabled ? salary.bonus : null;
+  let bonusRaw = 0, bonusCap = null, bonusAnnual = 0, bonusCapped = false;
+  if (b) {
+    bonusRaw = b.mode === 'amount' ? _inc(b.value) * (b.hike === false ? 1 : factor) : (_inc(b.value) / 100) * fixedAnnual;
+    bonusCap = _inc(b.capPct) > 0 ? (_inc(b.capPct) / 100) * fixedAnnual : null;
+    bonusAnnual = bonusCap != null ? Math.min(bonusRaw, bonusCap) : bonusRaw;
+    bonusCapped = bonusCap != null && bonusRaw > bonusCap + 1e-9;
+  }
+  const deductionsMonthly = (salary.deductions || []).reduce((s, d) => s + scaled(d), 0);
+  const regularMonthly = fixedMonthly + variableMonthly;           // every month, bonus excluded
+  const grossAnnual = regularMonthly * 12 + bonusAnnual;
+  const netAnnual = grossAnnual - deductionsMonthly * 12;           // tax on the bonus is not estimated
+  return { fixedMonthly, variableMonthly, fixedAnnual, regularMonthly, bonusRaw, bonusCap, bonusAnnual, bonusCapped,
+    deductionsMonthly, grossAnnual, netAnnual, grossMonthlyAvg: grossAnnual / 12, netMonthlyAvg: netAnnual / 12 };
+};
+
+// A typical month for an "other income" source (YouTube, freelance ...): the average of its last 6 logged months,
+// or the typical amount you entered if you haven't logged any.
+Finance.otherMonthly = function (src) {
+  const logged = (src.entries || []).filter(e => /^\d{4}-\d{2}$/.test(e.month) && isFinite(parseFloat(e.amount)));
+  if (logged.length) {
+    const last = logged.slice().sort((a, b) => a.month.localeCompare(b.month)).slice(-6);
+    return last.reduce((s, e) => s + _inc(e.amount), 0) / last.length;
+  }
+  return _inc(src.expectedMonthly);
+};
+
+// Everything per year for years 0..N from `startYear`: with the yearly hike (and each other-income source's own growth %)
+// and without any hike (today's amounts held flat). Year 0 is today's amounts; each later year is one more hike.
+Finance.projectIncome = function (income, opts) {
+  const hike = _inc(opts.hikePct);
+  const years = Math.max(1, Math.min(40, Math.round(_inc(opts.years) || 10)));
+  const includeOther = opts.includeOther !== false;
+  const rows = [];
+  for (let k = 0; k <= years; k++) {
+    const row = { k, year: opts.startYear + k };
+    for (const scenario of ['with', 'without']) {
+      const factor = scenario === 'with' ? Math.pow(1 + hike / 100, k) : 1;
+      let gross = 0, net = 0, fixed = 0, salary = 0, other = 0;
+      (income.salaries || []).forEach(s => { const r = Finance.salaryFigures(s, factor); gross += r.grossAnnual; net += r.netAnnual; fixed += r.fixedAnnual; salary += r.grossAnnual; });
+      if (includeOther) (income.others || []).forEach(o => {
+        const amount = Finance.otherMonthly(o) * 12 * (scenario === 'with' ? Math.pow(1 + _inc(o.growthPct) / 100, k) : 1);
+        gross += amount; net += amount; other += amount;
+      });
+      row[scenario] = { gross, net, fixed, salary, other };
+    }
+    row.extra = row.with.gross - row.without.gross;
+    rows.push(row);
+  }
+  return rows;
+};
+
+// Years for an amount to double at pct % a year; null when there is no growth.
+Finance.doublingYears = (pct) => (_inc(pct) > 0 ? Math.log(2) / Math.log(1 + _inc(pct) / 100) : null);
+
 window.Finance = Finance;

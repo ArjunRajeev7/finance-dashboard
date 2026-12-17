@@ -4,7 +4,7 @@
 
 // Single source of truth for the version shown in every page's footer and
 // referenced in README/CHANGELOG. Bump this alongside a new CHANGELOG entry.
-const APP_VERSION = 'v1.15.2';
+const APP_VERSION = 'v1.16.0';
 window.APP_VERSION = APP_VERSION;
 
 const Fmt = {
@@ -86,6 +86,7 @@ window.Fmt = Fmt;
 const NAV_ITEMS = [
   { href: 'index.html', label: 'Dashboard', icon: 'dashboard' },
   { href: 'networth.html', label: 'Net Worth', icon: 'networth' },
+  { href: 'income.html', label: 'Income', icon: 'income' },
   { href: 'stocks-ind.html', label: 'Indian Stocks', icon: 'stocksIn' },
   { href: 'stocks-us.html', label: 'US Stocks', icon: 'stocksUs' },
   { href: 'mutual-funds.html', label: 'Mutual Funds', icon: 'mutualFunds' },

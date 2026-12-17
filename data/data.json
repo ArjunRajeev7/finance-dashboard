@@ -30,6 +30,13 @@
     "label": ""
   },
   "watchlist": [],
+  "income": {
+    "hikePct": 10,
+    "years": 10,
+    "includeOther": true,
+    "salaries": [],
+    "others": []
+  },
   "settings": {
     "baseCurrency": "INR",
     "apiKeys": {

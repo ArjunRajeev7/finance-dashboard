@@ -239,4 +239,51 @@ Charts.renderStacked = function (holder, cfg) {
   });
 };
 
+
+// ---------------- several lines on one chart (projections: with vs without hikes) ----------------
+// cfg: { labels:[...], series:[{ name, values:[...], colorIndex }], height?, ariaLabel?, tooltipExtra?(i) -> html }
+Charts.renderLines = function (holder, cfg) {
+  const labels = cfg.labels || [], series = cfg.series || [], n = labels.length;
+  if (!n) { holder.innerHTML = '<div class="empty-state">No data yet</div>'; return; }
+  const palette = Charts.palette();
+  const colors = series.map((s, i) => palette[(s.colorIndex != null ? s.colorIndex : i) % palette.length]);
+  const W = 760, H = cfg.height || 260, padL = 62, padR = 16, padT = 12, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const maxV = Math.max(1, ...series.flatMap(s => s.values.map(v => v || 0)));
+  const step = niceStep(maxV / 4), intervals = Math.max(1, Math.ceil(maxV / step)), top = step * intervals;
+  const x = (i) => padL + (n === 1 ? plotW / 2 : (plotW * i) / (n - 1));
+  const y = (v) => padT + plotH - ((v || 0) / top) * plotH;
+  const textCol = Charts.cssVar('--text-faint'), gridCol = Charts.cssVar('--border');
+  let grid = '', paths = '', dots = '', xl = '', hits = '';
+  for (let k = 0; k <= intervals; k++) {
+    const v = step * k;
+    grid += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="${gridCol}" stroke-width="1"/>`;
+    grid += `<text x="${padL - 6}" y="${y(v) + 3.5}" text-anchor="end" fill="${textCol}" font-size="10" font-family="var(--font-mono)">${Fmt.moneyCompact(v)}</text>`;
+  }
+  series.forEach((s, j) => {
+    paths += `<polyline fill="none" stroke="${colors[j]}" stroke-width="2.2" stroke-linejoin="round" points="${s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>`;
+    if (n <= 16) s.values.forEach((v, i) => { dots += `<circle cx="${x(i)}" cy="${y(v)}" r="2.8" fill="${colors[j]}"/>`; });
+  });
+  const every = Math.max(1, Math.ceil(n / 10)), hitW = n === 1 ? plotW : plotW / (n - 1);
+  labels.forEach((lab, i) => {
+    if (i % every === 0 || i === n - 1) xl += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" fill="${textCol}" font-size="10">${lab}</text>`;
+    hits += `<rect class="line-hit" data-i="${i}" x="${x(i) - hitW / 2}" y="${padT}" width="${hitW}" height="${plotH}" fill="transparent"/>`;
+  });
+  const legend = series.map((s, j) => `<span class="legend-item"><span class="legend-swatch" style="background:${colors[j]};"></span>${s.name}</span>`).join('');
+  holder.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${cfg.ariaLabel || 'line chart'}" style="display:block; max-width:100%;">${grid}${paths}${dots}${xl}${hits}</svg>
+    <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:8px;">${legend}</div>`;
+  const tip = getChartTooltipEl();
+  holder.querySelectorAll('.line-hit').forEach(hit => {
+    const i = parseInt(hit.dataset.i, 10);
+    hit.addEventListener('mouseenter', () => {
+      hit.setAttribute('fill', 'rgba(127,127,127,0.10)');
+      const rows = series.map((s, j) => `<div><span class="legend-swatch" style="display:inline-block; background:${colors[j]}; margin-right:6px;"></span>${s.name}<span class="val">${Fmt.money(s.values[i] || 0)}</span></div>`).join('');
+      tip.innerHTML = `<div style="font-weight:600; margin-bottom:4px;">${labels[i]}</div>${rows}${cfg.tooltipExtra ? cfg.tooltipExtra(i) : ''}`;
+      tip.style.display = 'block';
+    });
+    hit.addEventListener('mousemove', (e) => { tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+    hit.addEventListener('mouseleave', () => { hit.setAttribute('fill', 'transparent'); tip.style.display = 'none'; });
+  });
+};
+
 window.Charts = Charts;

@@ -49,6 +49,7 @@ function defaultData() {
     netWorthSnapshots: [],
     netWorthGoal: { target: null, label: '' },
     watchlist: [],
+    income: { hikePct: 10, years: 10, includeOther: true, salaries: [], others: [] },
     activityLog: [],
     settings: {
       baseCurrency: 'INR',
@@ -72,6 +73,12 @@ function normalize(raw) {
   if (!Array.isArray(d.dividends)) d.dividends = [];
   if (!Array.isArray(d.netWorthSnapshots)) d.netWorthSnapshots = [];
   if (!Array.isArray(d.watchlist)) d.watchlist = [];
+  if (!d.income || typeof d.income !== 'object') d.income = {};
+  if (!(d.income.hikePct >= 0)) d.income.hikePct = 10;
+  if (!(d.income.years >= 1)) d.income.years = 10;
+  if (typeof d.income.includeOther !== 'boolean') d.income.includeOther = true;
+  if (!Array.isArray(d.income.salaries)) d.income.salaries = [];
+  if (!Array.isArray(d.income.others)) d.income.others = [];
   if (!d.netWorthGoal || typeof d.netWorthGoal !== 'object') d.netWorthGoal = { target: null, label: '' };
   if (!Array.isArray(d.dividendAccounts) || d.dividendAccounts.length !== 3) d.dividendAccounts = def.dividendAccounts;
   d.settings = Object.assign({}, def.settings, (raw && raw.settings) || {});
@@ -308,6 +315,12 @@ const Store = {
     this.log('info', g.target ? `Net worth milestone set to ₹${Math.round(g.target).toLocaleString('en-IN')}${g.label ? ' (' + g.label + ')' : ''}` : 'Net worth milestone cleared');
     this.save();
   },
+
+  // ---------- Income (salary components, deductions, bonus, other income, projection assumptions) ----------
+  // The page edits this object in place and calls saveIncome(); `message` is only for structural changes (add / delete)
+  // so that editing a number doesn't flood the 25-entry activity log.
+  getIncome() { return this.load().income; },
+  saveIncome(message) { if (message) this.log('info', message); this.save(); },
 
   // ---------- Watchlist (stocks you follow but don't hold) ----------
   // item: { id, symbol, name, market: 'IN' | 'US', quote?: { price, previousClose, pe, low52, high52, source, asOf, fetchedAt } }
